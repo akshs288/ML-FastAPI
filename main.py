@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel,Field,computed_field
 import pandas as pd
 from typing import Annotated,Literal
@@ -6,6 +7,13 @@ import pickle
 
 # Firstly creating predict endpoint
 app = FastAPI()   # Fastapi object created
+
+def model_():
+    with open("model.pkl","rb") as f:
+        p = pickle.load(f)
+        return p
+
+model = model_()
 
 with open("insurance.csv") as g:
     df = pd.read_csv(g)
@@ -21,7 +29,6 @@ tier_2_cities = [
     "Kolhapur", "Bilaspur", "Jalandhar", "Noida", "Guntur", "Asansol", "Siliguri"
 ]
 
-
 class data_validate(BaseModel):
     age:Annotated[int,Field(...,gt = 0,le=115,description="Age of Person",examples=[35,28],strict=True)]
     weight:Annotated[float,Field(...,gt=1,le=200,description="Weight of Person",examples=[62.4,92.3],strict=True)]
@@ -29,7 +36,7 @@ class data_validate(BaseModel):
     income_lpa:Annotated[float,Field(...,gt=1,description="Package of Person",examples=[10.3,20.45],strict=True)]
     smoker:Annotated[bool,Field(...,description="Is person Smoker or not",examples=[True,False],strict=True)]
     city:Annotated[str,Field(...,description="City of Person",examples=['Delhi','Chennai'],strict=True)]
-    occupation:Annotated[Literal['retired', 'freelancer', 'student', 'government_job', 'business_owner', 'unemployed', 'private_job'],Field(...,description="Occupation of Person",strict=True)]
+    occupation:Annotated[Literal['retired', 'freelancer', 'student', 'government_job', 'business_owner', 'unemployed', 'private_job'],Field(...,description="Occupation of Person")]
     
     @computed_field
     @property
@@ -46,11 +53,11 @@ class data_validate(BaseModel):
             return "Medium"
 
         else:
-            return "Low"
+            return "low"
     
     @computed_field
     @property
-    def age_group(self):
+    def age_group(self) -> str:
         if self.age < 25:
             return "young"
         elif self.age < 45:
@@ -61,7 +68,7 @@ class data_validate(BaseModel):
 
     @computed_field
     @property
-    def city_tier(self):
+    def city_tier(self) -> int:
         if self.city in tier_1_cities:
             return 1
         elif self.city in tier_2_cities:
@@ -69,4 +76,17 @@ class data_validate(BaseModel):
         else:
             return 3
 
+@app.post("/predict")
+def predict(data:data_validate):
 
+    new_df = pd.DataFrame([{
+        'bmi':data.bmi,
+        'age_group':data.age_group,
+        'lifestyle_risk':data.lifestyle_risk,
+        'city_tier':data.city_tier,
+        'income_lpa':data.income_lpa,
+        'occupation':data.occupation
+    }])
+    
+    prediction_model = model.predict(new_df)[0]
+    return JSONResponse(status_code=200,content={"message":prediction_model})
