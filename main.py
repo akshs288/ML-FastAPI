@@ -90,3 +90,4 @@ def predict(data:data_validate):
     
     prediction_model = model.predict(new_df)[0]
     return JSONResponse(status_code=200,content={"message":prediction_model})
+
