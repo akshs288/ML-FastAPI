@@ -11,3 +11,4 @@ def main_predict(user_inp:dict):
     df = pd.DataFrame(user_inp)
 
     output = model.predict(df)[0]
+    return output
